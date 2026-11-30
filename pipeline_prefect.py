@@ -150,6 +150,24 @@ def run_tests():
 
     logger.info("Unit tests passed.")
 
+@task(name="run-fastapi")
+def task_run_api():
+    """Lance le serveur FastAPI avec Uvicorn."""
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--reload",
+            "--host",
+            "0.0.0.0",
+            "--port",
+            "8000",
+        ],
+        check=True,
+    )
+
 
 # =====================================================
 # FLOWS : suivi de la qualité du code
@@ -212,6 +230,10 @@ def flow_all():
     task_predict_model(model, X_test)
 
 
+@flow(name="api", log_prints=True)
+def flow_api():
+    task_run_api()
+
 # =====================================================
 # SCRIPT : choix du flow avec argparse
 # =====================================================
@@ -221,6 +243,7 @@ FLOWS = {
     "train": flow_train,
     "evaluate": flow_evaluate,
     "code": flow_code,
+    "api": flow_api,
 }
 
 
