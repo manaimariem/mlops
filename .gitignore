@@ -14,3 +14,8 @@ model.joblib
 
 # Fichiers système
 .DS_Store
+
+mlflow.db
+mlruns/
+Issue:
+*_backup.py

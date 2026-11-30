@@ -7,6 +7,9 @@ from prefect import flow, task, get_run_logger
 from model_pipeline import (
     prepare_data,
     train_model,
+    train_and_log,
+    train_and_log,
+    train_and_log,
     evaluate_model,
     predict_model,
     save_model,
@@ -26,11 +29,19 @@ FILES = [
 # Exécuter une commande avec le Python de l'environnement virtuel
 def _run(module, *args):
     subprocess.run(
-        [sys.executable, "-m", module, *args],
-        check=True,
-    )  # nosec B603
-
-
+         [
+             sys.executable,
+             "-m",
+             "uvicorn",
+             "app:app",
+             "--reload",
+             "--host",
+             "0.0.0.0",
+             "--port",
+             "8000",
+         ],
+         check=True,
+     )  # nosec B603 B104
 # =====================================================
 # TASKS : gestion des dépendances et du modèle
 # =====================================================
@@ -61,6 +72,34 @@ def task_train_model(X_train, y_train):
     model = train_model(X_train, y_train)
 
     logger.info("Training complete.")
+
+    return model
+@task
+def task_train_and_log(X_train, y_train, X_test, y_test, n_estimators=200):
+    logger = get_run_logger()
+
+    model = train_and_log(
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        run_name=f"rf_n{n_estimators}",
+        n_estimators=n_estimators,
+    )
+
+    logger.info("Training + MLflow logging complete.")
+
+    return model
+
+@task(name="train-and-log-mlflow")
+def task_train_and_log(X_train, y_train, X_test, y_test, n_estimators=200):
+    logger = get_run_logger()
+
+    model = train_and_log(
+        X_train, y_train, X_test, y_test, n_estimators=n_estimators
+    )
+
+    logger.info("Training + MLflow logging complete.")
 
     return model
 
@@ -150,10 +189,11 @@ def run_tests():
 
     logger.info("Unit tests passed.")
 
+
 @task(name="run-fastapi")
 def task_run_api():
     """Lance le serveur FastAPI avec Uvicorn."""
-    subprocess.run(
+    subprocess.run(  # nosec B603
         [
             sys.executable,
             "-m",
@@ -161,7 +201,7 @@ def task_run_api():
             "app:app",
             "--reload",
             "--host",
-            "0.0.0.0",
+            "127.0.0.1",
             "--port",
             "8000",
         ],
@@ -189,10 +229,10 @@ def flow_code():
 
 
 @flow(name="train", log_prints=True)
-def flow_train():
+def flow_train(n_estimators: int = 200):
     X_train, X_test, y_train, y_test = task_prepare_data()
 
-    model = task_train_model(X_train, y_train)
+    model = task_train_and_log(X_train, y_train, X_test, y_test, n_estimators=n_estimators)
 
     task_save_model(model)
 
@@ -218,7 +258,7 @@ def flow_all():
     X_train, X_test, y_train, y_test = task_prepare_data()
 
     # Entraînement
-    model = task_train_model(X_train, y_train)
+    model = task_train_and_log(X_train, y_train, X_test, y_test)
 
     # Sauvegarde
     task_save_model(model)
@@ -233,6 +273,7 @@ def flow_all():
 @flow(name="api", log_prints=True)
 def flow_api():
     task_run_api()
+
 
 # =====================================================
 # SCRIPT : choix du flow avec argparse

@@ -3,12 +3,12 @@ pandas
 scikit-learn
 matplotlib
 jupyter
-mlflow
 fastapi
 uvicorn
 joblib
-prefect
 black
 flake8
 bandit
 pytest
+mlflow==3.18.0
+prefect==3.9.4

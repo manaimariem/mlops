@@ -16,6 +16,8 @@ Fonctions principales :
 import numpy as np
 import pandas as pd
 import joblib
+import mlflow
+import mlflow.sklearn
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.pipeline import Pipeline
@@ -37,6 +39,10 @@ from sklearn.metrics import (
 DEFAULT_DATA_PATH = "diabetic_data.csv"
 DEFAULT_MODEL_PATH = "model.joblib"
 RANDOM_STATE = 42
+
+# Configuration MLflow : même base que l UI
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+mlflow.set_experiment("readmission_diabete")
 
 num_features = [
     "age",
@@ -402,3 +408,38 @@ def predict_model(model, X):
     probabilities = model.predict_proba(X)[:, 1]
 
     return predictions, probabilities
+
+
+# ---------------------------------------------------------------------------
+# 6. Entraînement avec suivi MLflow
+# ---------------------------------------------------------------------------
+def train_and_log(
+    X_train, y_train, X_test, y_test, run_name="rf_readmission", **params
+):
+    """Entraîne, évalue et enregistre params, métriques et modèle dans MLflow."""
+    # Un seul run MLflow pour tout l'entraînement
+    with mlflow.start_run(run_name=run_name):
+        # Entraînement (fonction existante)
+        model = train_model(X_train, y_train, **params)
+
+        # Hyperparamètres du Random Forest réellement utilisés
+        clf_params = model.named_steps["clf"].get_params()
+        for nom in ["n_estimators", "min_samples_leaf", "max_features", "class_weight"]:
+            mlflow.log_param(nom, clf_params[nom])
+
+        # Métriques sur le jeu de test (fonction existante)
+        metrics = evaluate_model(model, X_test, y_test)
+        for nom, val in metrics.items():
+            mlflow.log_metric(nom.replace("-", "_"), val)
+
+        # Artefact : fichier des dépendances
+        mlflow.log_artifact("requirements.txt")
+
+        # Modèle complet (format cloudpickle : évite le blocage skops)
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            serialization_format="cloudpickle",
+            registered_model_name="diabetes-readmission-rf",
+        )
+    return model
