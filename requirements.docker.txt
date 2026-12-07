@@ -1,0 +1,7 @@
+numpy
+pandas
+scikit-learn
+joblib
+fastapi
+uvicorn
+mlflow==3.18.0

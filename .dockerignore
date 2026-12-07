@@ -1,0 +1,12 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.gitignore
+diabetic_data.csv
+*_backup.py
+test_*.py
+*.ipynb
+.env
